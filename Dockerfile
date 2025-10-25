@@ -22,6 +22,7 @@ RUN apt-get update && \
         libxmlsec1-openssl \
         libhdf5-dev \
         cargo \
+        libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
 ARG PIP_VERSION
@@ -78,7 +79,7 @@ RUN sed -i '/^av==/d' /tmp/utils/dataset_manifest/requirements.txt
 ARG CVAT_CONFIGURATION="production"
 
 RUN --mount=type=cache,target=/root/.cache/pip/http-v2 \
-    DATUMARO_HEADLESS=1 python3 -m pip wheel --no-deps --no-binary lxml,xmlsec \
+    DATUMARO_HEADLESS=1 python3 -m pip wheel --no-deps --no-binary lxml,xmlsec,psycopg2 \
     -r /tmp/cvat/requirements/${CVAT_CONFIGURATION}.txt \
     -w /tmp/wheelhouse
 
@@ -133,6 +134,7 @@ RUN apt-get update && \
         tzdata \
         unrar \
         wait-for-it \
+        libpq5 \
     && ln -fs /usr/share/zoneinfo/${TZ} /etc/localtime && \
     dpkg-reconfigure -f noninteractive tzdata && \
     rm -rf /var/lib/apt/lists/* && \

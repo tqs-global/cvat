@@ -17,7 +17,14 @@ function LogoutComponent(): JSX.Element {
     useEffect(() => {
         dispatch(saveLogsAsync()).then(() => {
             dispatch(logoutAsync()).then(() => {
-                history.goBack();
+                // Redirect to Keycloak Logout endpoint
+                // Build URLs dynamically from current hostname for production compatibility
+                const keycloakBaseUrl = window.location.hostname.includes('localhost')
+                    ? 'http://localhost:8180'
+                    : `https://auth.${window.location.hostname.replace('cvat.', '')}`;
+                const redirectUri = encodeURIComponent(window.location.origin);
+                const logoutUrl = `${keycloakBaseUrl}/realms/india-datasets/protocol/openid-connect/logout?client_id=cvat-client&post_logout_redirect_uri=${redirectUri}`;
+                window.location.href = logoutUrl;
             });
         });
     }, []);

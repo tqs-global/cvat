@@ -105,6 +105,7 @@ INSTALLED_APPS = [
     "allauth.account",
     "corsheaders",
     "allauth.socialaccount",
+    "allauth.socialaccount.providers.openid_connect",  # Keycloak OIDC SSO
     "health_check",
     "health_check.cache",
     "health_check.db",
@@ -266,6 +267,63 @@ ACCOUNT_AUTHENTICATION_METHOD = "username_email"
 ACCOUNT_EMAIL_CONFIRMATION_ANONYMOUS_REDIRECT_URL = "/auth/email-confirmation"
 ACCOUNT_EMAIL_VERIFICATION_SENT_REDIRECT_URL = "/auth/email-verification-sent"
 INCORRECT_EMAIL_CONFIRMATION_URL = "/auth/incorrect-email-confirmation"
+
+# Keycloak OIDC SSO Configuration
+# Enable SSO with CVAT_KEYCLOAK_OIDC_ENABLED=true
+KEYCLOAK_OIDC_ENABLED = to_bool(os.getenv("CVAT_KEYCLOAK_OIDC_ENABLED", False))
+# Bypass the "Sign In Via Keycloak" confirmation page
+SOCIALACCOUNT_LOGIN_ON_GET = True
+
+if KEYCLOAK_OIDC_ENABLED:
+    SOCIALACCOUNT_PROVIDERS = {
+        "openid_connect": {
+            "APPS": [
+                {
+                    "provider_id": "keycloak",
+                    "name": "Keycloak",
+                    "client_id": os.getenv("CVAT_OIDC_CLIENT_ID", "cvat-client"),
+                    "secret": os.getenv("CVAT_OIDC_CLIENT_SECRET", ""),
+                    "settings": {
+                        "server_url": os.getenv(
+                            "CVAT_OIDC_ISSUER_URL",
+                            "http://keycloak:8180/realms/india-datasets"
+                        ),
+                    },
+                }
+            ]
+        }
+    }
+    
+    # Use custom adapter for role-based access control
+    SOCIALACCOUNT_ADAPTER = "cvat.apps.iam.adapters.KeycloakOIDCAdapter"
+    
+    # Use custom account adapter for OIDC logout redirect
+    ACCOUNT_ADAPTER = "cvat.apps.iam.adapters.DefaultAccountAdapterEx"
+    
+    # Allow logout via GET request (OIDC standard)
+    ACCOUNT_LOGOUT_ON_GET = True
+    
+    # Roles required for CVAT access (comma-separated)
+    # Users without these roles will be denied access
+    CVAT_REQUIRED_ROLES = os.getenv(
+        "CVAT_REQUIRED_ROLES",
+        "annotator,annotation_reviewer,data_scientist,platform_admin"
+    ).split(",")
+    
+    # Auto-connect social account to existing user with same email
+    SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+    
+    # Auto-signup (bypass simple signup form if data is sufficient)
+    SOCIALACCOUNT_AUTO_SIGNUP = True
+    SOCIALACCOUNT_EMAIL_VERIFICATION = "none"
+    SOCIALACCOUNT_QUERY_EMAIL = True
+    # Don't ask for username if generated/provided
+    # SOCIALACCOUNT_ADAPTER handles username generation if needed?
+    
+    # Trust Keycloak email
+    ACCOUNT_EMAIL_REQUIRED = True
+    ACCOUNT_UNIQUE_EMAIL = True
+
 
 # Django-RQ
 # https://github.com/rq/django-rq

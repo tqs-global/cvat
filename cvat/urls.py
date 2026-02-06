@@ -55,3 +55,15 @@ if apps.is_installed("cvat.apps.consensus"):
 
 if apps.is_installed("cvat.apps.access_tokens"):
     urlpatterns.append(path("api/", include("cvat.apps.access_tokens.urls")))
+
+# Add allauth URLs for Keycloak OIDC SSO
+if apps.is_installed("allauth.socialaccount.providers.openid_connect"):
+    # Include allauth account URLs (provides account_login, account_logout, etc.)
+    urlpatterns.append(path("api/auth/", include("allauth.account.urls")))
+    # Include general socialaccount URLs (login/cancelled, login/error, signup, connections)
+    urlpatterns.append(path("api/auth/oidc/", include("allauth.socialaccount.urls")))
+    # Include OpenID Connect provider-specific URLs (keycloak/login/, keycloak/callback/)
+    urlpatterns.append(path("api/auth/oidc/", include("allauth.socialaccount.providers.openid_connect.urls")))
+
+
+

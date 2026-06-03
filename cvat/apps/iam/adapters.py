@@ -151,11 +151,21 @@ class KeycloakOIDCAdapter(DefaultSocialAccountAdapter):
         logger.debug(f"Extracted roles from token: {roles}")
         return roles
     
+    # Keycloak role → CVAT Django group mapping (highest-privilege first)
+    ROLE_GROUP_MAP = [
+        ("platform_admin", "admin"),
+        ("data_scientist", "user"),
+        ("annotation_reviewer", "user"),
+        ("annotator", "worker"),
+    ]
+
     def save_user(self, request, sociallogin, form=None):
         """
         Save user after successful OIDC login.
-        Map Keycloak claims to CVAT user fields.
+        Map Keycloak claims to CVAT user fields and assign Django groups.
         """
+        from django.contrib.auth.models import Group
+
         user = super().save_user(request, sociallogin, form)
         
         extra_data = sociallogin.account.extra_data
@@ -181,6 +191,32 @@ class KeycloakOIDCAdapter(DefaultSocialAccountAdapter):
                 user.username = extra_data['preferred_username']
                 updated = True
         
+        # --- Keycloak role → CVAT group mapping ---
+        user_roles = self._extract_roles(extra_data)
+        target_group_name = None
+
+        for kc_role, cvat_group in self.ROLE_GROUP_MAP:
+            if kc_role in user_roles:
+                target_group_name = cvat_group
+                break  # first match wins (highest privilege)
+
+        if target_group_name:
+            try:
+                target_group = Group.objects.get(name=target_group_name)
+                # Replace all current groups with the single mapped group
+                user.groups.set([target_group])
+                # Promote to Django superuser/staff if admin
+                if target_group_name == "admin":
+                    user.is_superuser = True
+                    user.is_staff = True
+                else:
+                    user.is_superuser = False
+                    user.is_staff = False
+                updated = True
+                logger.info(f"Mapped Keycloak roles {user_roles} → CVAT group '{target_group_name}' for user {user.username}")
+            except Group.DoesNotExist:
+                logger.warning(f"CVAT group '{target_group_name}' not found, skipping role mapping")
+
         if updated:
             user.save()
             logger.info(f"Updated CVAT user profile from Keycloak: {user.username}")
